@@ -1,0 +1,165 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=23mm]{geometry}
+\usepackage{array,tabularx,booktabs,tikz,hyperref}
+\usetikzlibrary{arrows.meta}
+\hypersetup{hidelinks,hypertexnames=false}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\field}[1]{\textit{[#1]}}
+\usepackage{graphicx}
+\definecolor{navy}{HTML}{172D51}
+% Edit the two fields below. Place logo.png beside this .tex file.
+\newcommand{\trainername}{Mr. Kunal Khadke}
+\newcommand{\submissiondate}{9th December 2026}
+\newcommand{\instituteLogo}{%
+  \IfFileExists{logo.png}{\includegraphics[width=38mm,height=38mm,keepaspectratio]{logo.png}}{%
+    \begin{tikzpicture}
+      \draw[navy!40,dashed] (0,0) rectangle (3.8,3.8);
+      \node[navy!65,font=\small] at (1.9,1.9) {Institute logo};
+    \end{tikzpicture}}}
+\pagestyle{empty}
+% Page 1 has two rules. The remaining pages have one rule.
+\AddToHook{shipout/foreground}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \draw[navy,line width=.9pt] ([xshift=9mm,yshift=-9mm]current page.north west)
+      rectangle ([xshift=-9mm,yshift=9mm]current page.south east);
+    \ifnum\value{page}=1
+      \draw[navy,line width=.45pt] ([xshift=11mm,yshift=-11mm]current page.north west)
+        rectangle ([xshift=-11mm,yshift=11mm]current page.south east);
+    \fi
+    \node[text=navy,font=\small] at ([yshift=16mm]current page.south) {\thepage};
+  \end{tikzpicture}}
+\begin{document}
+\begingroup
+\centering\color{navy}
+\setlength{\parskip}{0pt}
+\vspace*{5mm}
+\instituteLogo\par
+\vspace{8mm}
+{\fontsize{15}{18}\selectfont\bfseries Indian Institute of Information Technology Design and\\
+Manufacturing, Kurnool\par}
+\vspace{8mm}
+\rule{43mm}{.8pt}\par
+\vfill
+{\fontsize{25}{29}\selectfont\bfseries
+AGRISENSE: LoRa-BASED\\
+AGRICULTURAL MONITORING\\
+WITH AN ESP32 AND\\
+RASPBERRY PI GATEWAY\par}
+\vspace{3mm}
+{\large\bfseries Samsung Innovation Campus 2026\par}
+\vspace{9mm}
+\rule{43mm}{.8pt}\par
+\vfill
+{\small\bfseries P R E P A R E D\quad B Y\par}
+\vspace{3mm}
+{\renewcommand{\arraystretch}{1.32}
+\begin{tabular*}{95mm}{@{\extracolsep{\fill}}lr}
+K, Praveen Balaji & 123EC0012\\ \hline
+D. Giridahr & 123EC0028\\ \hline
+B. Ranjith & 123EC0037\\ \hline
+B. Chethan & 123EC0047\\ \hline
+\end{tabular*}\par}
+\vspace{9mm}
+{\small\begin{tabular}{@{}ll@{}}
+\textbf{Trainer} & \trainername\\[3pt]
+\textbf{Submission date} & \submissiondate
+\end{tabular}\par}
+\vspace*{5mm}
+\clearpage
+\endgroup
+\setlength{\parskip}{3pt}\setlength{\emergencystretch}{2em}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{0pt}{8pt}{4pt}{\large\bfseries}}
+\makeatother
+\section{Problem Statement}
+Before watering a plot, a grower needs to know whether the soil is dry, whether rain has started and how much water remains in the tank. A weather report cannot answer all three questions. Where farm Wi-Fi ends before the field, checking the soil and tank may require separate trips.
+
+The FAO estimates that agriculture accounts for 72\% of global freshwater withdrawals \cite{fao}. AgriSense asks whether a low-cost radio link can give growers timely local readings while making a loss of contact with the field clearly visible.
+
+\section{Objectives}
+\begin{itemize}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\item Send one numbered packet every 30 seconds and verify all seven decoded values against the simulator log for every received packet.
+\item Receive at least 95 distinct packets in 100 attempts over 100 metres with clear line of sight. Count acknowledgements separately to identify return-link failures.
+\item Display 95\% of received samples within five seconds of arrival at the gateway.
+\item Flag stale readings after 95 seconds without a valid packet and clear the warning when the next valid reading arrives.
+\end{itemize}
+
+\section{Existing Solutions / Literature Survey}
+{\small
+\begin{tabularx}{\linewidth}{@{}p{.22\linewidth}YY@{}}
+\toprule Work & Contribution & Gap addressed in this project\\ \midrule
+OpenWeather \cite{ow} & Reports weather conditions for a location. & A grower also needs plot-specific soil moisture and tank level.\\[3pt]
+ThingSpeak \cite{ts} & Stores and charts sensor data in the cloud. & The Pi serves the dashboard during internet outages.\\[3pt]
+The Things Network \cite{ttn} & Connects LoRaWAN devices through gateways and network servers. & One field node can send data directly to a receiver without a network server.\\
+\bottomrule
+\end{tabularx}\par}
+
+\section{Proposed Solution}
+A Python simulator supplies air temperature, humidity, water tank level, light intensity, soil moisture, rain status and battery voltage over USB. The Ground ESP32 transmits the values in a numbered LoRa packet. The Master ESP32 acknowledges the packet and forwards its contents, received signal strength (RSSI) and signal-to-noise ratio (SNR) to the Raspberry Pi over a serial link.
+
+The Pi validates incoming packets and keeps the latest 100 samples in memory. A browser on the local network requests updates every two seconds. Earlier packets contain only temperature and humidity, so the dashboard leaves the five missing readings blank. This prevents a missing tank reading from appearing as an empty tank.
+
+\clearpage
+\section{System Architecture}
+\begin{center}
+\begin{tikzpicture}[box/.style={draw,rounded corners,align=center,text width=3.65cm,minimum height=1.05cm},flow/.style={-{Stealth},thick},font=\small]
+\node[box] (sim) at (0,0) {Python simulator\\Seven field readings};
+\node[box] (tx) at (5.7,0) {Ground ESP32\\LoRa transmitter};
+\node[box] (rx) at (11.4,0) {Master ESP32\\LoRa receiver};
+\node[box] (pi) at (11.4,-2) {Raspberry Pi\\Serial input};
+\node[box] (web) at (5.7,-2) {Flask server\\100-sample history};
+\node[box] (view) at (0,-2) {Browser dashboard\\Trends and alerts};
+\draw[flow] (sim)--node[above]{USB}(tx);
+\draw[flow] ([yshift=2mm]tx.east)--node[above]{LoRa}([yshift=2mm]rx.west);
+\draw[flow] ([yshift=-2mm]rx.west)--node[below]{ACK}([yshift=-2mm]tx.east);
+\draw[flow] (rx)--node[right]{UART}(pi);
+\draw[flow] (pi)--node[above]{Data}(web);
+\draw[flow] (web)--node[above]{Wi-Fi}(view);
+\end{tikzpicture}\par
+\small Figure 1. The Master confirms radio reception. The Pi tracks the age of the last valid sample.
+\end{center}
+\section{Hardware Requirements (BOM)}
+{\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\linewidth}{@{}l Y c r r@{}}
+\toprule \textbf{Component} & \textbf{Role} & \textbf{Qty} & \textbf{Unit (INR)} & \textbf{Total (INR)}\\ \midrule
+ESP32 DevKit (CP2102) & Field and gateway MCUs & 2 & 450 & 900\\
+SX127x LoRa Module & 433 MHz transceiver & 2 & 600 & 1,200\\
+433 MHz Antenna & RF matching & 2 & 25 & 50\\
+Raspberry Pi 4 & Dashboard host & 1 & 7,939 & 7,939\\
+DHT22 / Soil / Rain / Light & Agricultural sensors & 1 set & 500 & 500\\
+CH340 USB-to-TTL & Serial debugging & 1 & 90 & 90\\
+Breadboard + Jumpers & Prototyping & 1 set & 200 & 200\\
+USB Cables + Power Supplies & Power (5 V / 3.3 V) & 1 set & 1,000 & 1,000\\
+Laptops & Local net work clients & 2 & Existing & 0\\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{Estimated hardware cost (INR)}} & \textbf{11,879}\\
+\bottomrule
+\end{tabularx}\par}
+{\footnotesize Budget estimates assume a \href{https://robu.in/product-category/raspberry-pi-4/}{Raspberry Pi 4 Model B (2 GB)} and two existing laptops. Each set price covers all listed items in that row.\par}
+\section{Software Requirements}
+\begin{itemize}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\item \textbf{Firmware.} Arduino IDE, ESP32 Arduino core, C++, SPI and Sandeep Mistry's LoRa library provide direct radio communication and acknowledgements.
+\item \textbf{Gateway.} Raspberry Pi OS, Python 3 and PySerial read serial data at 115200 baud. Flask serves JSON over HTTP without a cloud service or message broker.
+\item \textbf{Dashboard.} HTML, CSS and JavaScript display the readings. A later phase will add Prometheus for historical storage and Grafana for longer-term analysis.
+\end{itemize}
+\section{Expected Outcome}
+The demonstration will show seven simulated readings alongside RSSI and SNR. Pausing transmission will demonstrate the stale-data warning. The field trial will report delivery rate, acknowledgement rate and display delay against the stated targets. Sensor accuracy and battery life require separate tests with physical hardware.
+
+{\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\bibitem{fao} FAO. \href{https://www.fao.org/land-water/water/agricultural-water-management/water-scarcity/}{\textit{Agricultural Water Management: Water Scarcity}}.
+\bibitem{ow} OpenWeather. \href{https://openweathermap.org/api/current}{\textit{Current Weather Data}}.
+\bibitem{ts} MathWorks. \href{https://thingspeak.mathworks.com/}{\textit{ThingSpeak for IoT Projects}}.
+\bibitem{ttn} The Things Network. \href{https://www.thethingsnetwork.org/docs/lorawan/architecture/}{\textit{LoRaWAN Architecture}}.
+\end{thebibliography}}
+\end{document}
+
+
+
+
