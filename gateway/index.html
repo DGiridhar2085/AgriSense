@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgriSense</title><style>
+body{background:#092029;color:#edf8ef;font:16px system-ui;margin:5vh auto;width:min(94%,1100px)}h1{letter-spacing:-1px;margin:8px 0}small,footer{color:#a0cbc8}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:14px;margin:24px 0}article{background:#12313c;border:1px solid #28515b;padding:20px;border-radius:16px}strong{display:block;font-size:30px;margin:10px 0}svg{width:100%;background:#102c36;border-radius:8px}p{color:#ffcf80;overflow-wrap:anywhere}
+</style><small>FIELD MONITOR  /  GROUND 01</small><h1>AgriSense</h1><p id="state">Connecting…</p><details><summary>Latest UART line</summary><p id="raw"></p></details><main></main><footer>Last 100 samples · oldest to newest · each graph scales independently</footer>
+<script>
+const names=['Temperature','Humidity','Water tank level','Light intensity','Soil moisture','Rain detection','Battery voltage','RSSI','SNR'],units=['°C','%','%','lux','%','','V','dBm','dB']
+const state=document.querySelector('#state')
+function render(a){
+document.querySelector('main').innerHTML=names.map((name,i)=>{
+let v=a.map(r=>r.values[i]).filter(Number.isFinite); if(a.length && a.at(-1).values[i]===null)v=[]; let last=v.at(-1),lo=i===5?0:Math.min(...v),hi=i===5?1:Math.max(...v)
+let pts=v.map((x,j)=>[5+290*j/Math.max(1,v.length-1),hi===lo?40:74-68*(x-lo)/(hi-lo)])
+let color=['#ffc481','#77d7ff','#69e8c6'][i%3]
+return `<article>${name}<strong style="color:${color}">${!v.length?'—':i===5?(last?'Rain':'Dry'):last+' '+units[i]}</strong><svg viewBox="0 0 300 80">${v.length?`<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="2"/><circle cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="3" fill="${color}"/>`:''}</svg><small>${v.length?(i===5?'0 dry · 1 rain':'Min '+lo+' · Max '+hi):'No reading in latest packet'}</small></article>`
+}).join('')}
+async function update(){try{let d=await (await fetch('/data',{cache:'no-store'})).json(),r=d.history.at(-1)
+state.textContent=(d.age>=95?'STALE · ':'')+d.status+(r?' · Packet '+r.id+' · '+r.clock+' · '+d.age+' s ago':'')
+document.querySelector('#raw').textContent=d.raw;render(d.history)}catch{state.textContent='Gateway unavailable · displayed readings may be stale'}}
+render([]);update();setInterval(update,2000)
+</script></html>
+
